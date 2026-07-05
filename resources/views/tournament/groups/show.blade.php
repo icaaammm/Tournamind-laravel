@@ -117,7 +117,7 @@
             @endif
         </div>
 
-        <div class="form-card seeded-card">
+        <!-- <div class="form-card seeded-card">
             <div class="form-header">
                 <h2>
                     <i class="fas fa-crown"></i>
@@ -146,7 +146,7 @@
                     </button>
                 </div>
             </form>
-        </div>
+        </div> -->
     @endif
 
     <div class="info-footer">
