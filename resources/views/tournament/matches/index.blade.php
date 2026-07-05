@@ -91,7 +91,7 @@
                                 @if ($editable)
                                     <td>
                                         <div class="action-buttons">
-                                            <button type="submit" name="update_all_scores" value="1" class="btn-update">
+                                            <button type="submit" name="update_match" value="{{ $match->match_id }}" class="btn-update">
                                                 <i class="fas fa-save"></i> Update
                                             </button>
                                             <a href="{{ route('admin.standings') }}" class="btn-edit">

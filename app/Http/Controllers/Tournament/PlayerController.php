@@ -58,7 +58,6 @@ class PlayerController extends Controller
     {
         $team = $this->currentTeam($request);
         $player = Player::query()
-            ->where('player_team', $team->team_name)
             ->where('player_id', $request->query('id'))
             ->firstOrFail();
 
@@ -69,7 +68,6 @@ class PlayerController extends Controller
     {
         $team = $this->currentTeam($request);
         $player = Player::query()
-            ->where('player_team', $team->team_name)
             ->where('player_id', $request->query('id'))
             ->firstOrFail();
 
@@ -87,10 +85,9 @@ class PlayerController extends Controller
 
     public function destroy(Request $request)
     {
-        $team = $this->currentTeam($request);
+        $this->currentTeam($request);
 
         Player::query()
-            ->where('player_team', $team->team_name)
             ->where('player_id', $request->query('id'))
             ->delete();
 
@@ -99,7 +96,7 @@ class PlayerController extends Controller
 
     public function adminList(Request $request)
     {
-        abort_unless($request->session()->has('admin_id'), 403, 'Admin access required.');
+        abort_unless($request->session()->has('admin_id') || $request->session()->has('staId'), 403, 'Admin access required.');
 
         $teamName = urldecode((string) $request->query('team_name'));
 

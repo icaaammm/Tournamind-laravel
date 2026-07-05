@@ -42,7 +42,7 @@ class PortalController extends Controller
             return back()->withInput()->with('error', 'Team Name or password is incorrect. Please try again.');
         }
 
-        $request->session()->forget('admin_id');
+        $request->session()->forget(['admin_id', 'staId']);
         $request->session()->put('team_name', $team->team_name);
 
         return redirect()->route('team.dashboard')->with('success', 'Login Successful');
@@ -57,10 +57,6 @@ class PortalController extends Controller
             'address' => ['required', 'string'],
             'password' => ['required', 'string'],
         ]);
-
-        if (Team::query()->count() >= 16) {
-            return back()->withInput()->with('error', 'Sorry, the maximum number of teams has already been registered. Please try again later.');
-        }
 
         Team::query()->create($data);
 
@@ -85,6 +81,7 @@ class PortalController extends Controller
 
         $request->session()->forget('team_name');
         $request->session()->put('admin_id', $admin->Admin_id);
+        $request->session()->put('staId', $admin->Admin_id);
 
         return redirect()->route('admin.dashboard')->with('success', 'Login Successful');
     }
@@ -106,7 +103,7 @@ class PortalController extends Controller
 
     public function logout(Request $request)
     {
-        $request->session()->forget(['team_name', 'admin_id']);
+        $request->session()->forget(['team_name', 'admin_id', 'staId']);
 
         return redirect()->route('portal');
     }

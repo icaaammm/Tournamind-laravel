@@ -52,6 +52,6 @@ class PlayoffController extends Controller
 
     private function requireAdmin(Request $request): void
     {
-        abort_unless($request->session()->has('admin_id'), 403, 'Admin access required.');
+        abort_unless($request->session()->has('admin_id') || $request->session()->has('staId'), 403, 'Admin access required.');
     }
 }

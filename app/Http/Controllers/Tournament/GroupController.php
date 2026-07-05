@@ -56,6 +56,35 @@ class GroupController extends Controller
         return redirect()->route('admin.groups')->with('success', 'Seeded groups generated successfully.');
     }
 
+    public function processSeededTeam(Request $request)
+    {
+        $this->requireAdmin($request);
+
+        $seededTeams = $request->session()->get('seeded_teams', []);
+
+        if ($request->has(['group', 'seeded_team'])) {
+            $group = (string) $request->input('group');
+            $seededTeam = (string) $request->input('seeded_team');
+
+            if ($seededTeam === 'None') {
+                unset($seededTeams[$group]);
+            } else {
+                $seededTeams[$group] = $seededTeam;
+            }
+        }
+
+        foreach ($request->all() as $key => $value) {
+            if (str_starts_with((string) $key, 'reset_')) {
+                $group = substr((string) $key, strlen('reset_'));
+                unset($seededTeams[$group]);
+            }
+        }
+
+        $request->session()->put('seeded_teams', $seededTeams);
+
+        return redirect()->route('admin.groups');
+    }
+
     public function clear(Request $request, TournamentService $service)
     {
         $this->requireAdmin($request);
@@ -67,6 +96,6 @@ class GroupController extends Controller
 
     private function requireAdmin(Request $request): void
     {
-        abort_unless($request->session()->has('admin_id'), 403, 'Admin access required.');
+        abort_unless($request->session()->has('admin_id') || $request->session()->has('staId'), 403, 'Admin access required.');
     }
 }

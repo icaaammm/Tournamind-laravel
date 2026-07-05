@@ -123,7 +123,7 @@ class TournamentService
                         ['team_name' => $teamName],
                         [
                             'group_name' => $group,
-                            'position' => $group . '1',
+                            'position' => '1',
                         ]
                     );
                 }
@@ -146,7 +146,7 @@ class TournamentService
                     ['team_name' => $teamName],
                     [
                         'group_name' => $group,
-                        'position' => $group . $position,
+                        'position' => (string) $position,
                     ]
                 );
             }
@@ -162,7 +162,6 @@ class TournamentService
         foreach (self::GROUPS as $group) {
             $teams = TeamGroup::query()
                 ->where('group_name', $group)
-                ->orderBy('position')
                 ->pluck('team_name')
                 ->values()
                 ->all();
@@ -246,7 +245,6 @@ class TournamentService
         foreach (self::GROUPS as $group) {
             $teams = TeamGroup::query()
                 ->where('group_name', $group)
-                ->orderBy('position')
                 ->pluck('team_name');
 
             if ($teams->isEmpty()) {
@@ -254,17 +252,6 @@ class TournamentService
             }
 
             $standings = [];
-            foreach ($teams as $team) {
-                $standings[$team] = [
-                    'wins' => 0,
-                    'draws' => 0,
-                    'loses' => 0,
-                    'points' => 0,
-                    'goals_for' => 0,
-                    'goals_against' => 0,
-                    'goal_difference' => 0,
-                ];
-            }
 
             $matches = MatchGame::query()->where('group_name', $group)->get();
             foreach ($matches as $match) {
@@ -342,9 +329,6 @@ class TournamentService
         $standings = GroupStanding::query()
             ->orderBy('group_name')
             ->orderByDesc('points')
-            ->orderByDesc('goal_difference')
-            ->orderByDesc('goals_for')
-            ->orderBy('goals_against')
             ->get()
             ->groupBy('group_name');
 
@@ -356,34 +340,50 @@ class TournamentService
         $totalTeams = GroupStanding::query()->count();
         $thirdPlaced = $standings
             ->map(fn (Collection $rows) => $rows->values()->get(2))
-            ->filter();
+            ->filter()
+            ->values();
+
+        $sortExtras = fn (Collection $rows): Collection => $rows
+            ->sort(function ($a, $b) {
+                return [
+                    $b->wins,
+                    $b->draws,
+                    $a->loses,
+                    $b->goals_for,
+                    $a->goals_against,
+                    $b->goal_difference,
+                ] <=> [
+                    $a->wins,
+                    $a->draws,
+                    $b->loses,
+                    $a->goals_for,
+                    $b->goals_against,
+                    $a->goal_difference,
+                ];
+            })
+            ->values();
 
         $extra = collect();
         if ($totalTeams === 8) {
-            $extra = $thirdPlaced->whereIn('group_name', ['A', 'B'])->take(2);
+            $extra = $standings
+                ->only(['A', 'B'])
+                ->flatMap(fn (Collection $rows) => $rows->take(2))
+                ->values();
         } elseif ($totalTeams === 9) {
-            $extra = $thirdPlaced->whereIn('group_name', ['A', 'B', 'C'])
-                ->sortByDesc(fn ($row) => [$row->wins, $row->draws, -$row->loses, $row->goals_for, -$row->goals_against, $row->goal_difference])
-                ->take(2);
+            $extra = $sortExtras($thirdPlaced->whereIn('group_name', ['A', 'B', 'C']))->take(2);
         } elseif ($totalTeams === 10) {
             $fixed = $thirdPlaced->firstWhere('group_name', 'C');
-            $best = $thirdPlaced->whereIn('group_name', ['A', 'B'])
-                ->sortByDesc(fn ($row) => [$row->wins, $row->draws, -$row->loses, $row->goals_for, -$row->goals_against, $row->goal_difference])
-                ->take(1);
-            $extra = collect([$fixed])->filter()->merge($best);
+            $best = $sortExtras($thirdPlaced->whereIn('group_name', ['A', 'B']))->take(1);
+            $extra = collect([$fixed])->filter()->merge($best)->values();
         } elseif ($totalTeams === 11) {
-            $extra = $thirdPlaced->whereIn('group_name', ['B', 'C']);
-        } elseif ($totalTeams >= 12) {
-            $extra = $thirdPlaced->whereIn('group_name', ['A', 'B', 'C'])
-                ->sortByDesc(fn ($row) => [$row->wins, $row->draws, -$row->loses, $row->goals_for, -$row->goals_against, $row->goal_difference])
-                ->take(2);
+            $extra = $thirdPlaced->whereIn('group_name', ['B', 'C'])->values();
+        } elseif ($totalTeams === 12) {
+            $extra = $sortExtras($thirdPlaced->whereIn('group_name', ['A', 'B', 'C']))->take(2);
         }
 
         foreach ($extra as $row) {
             $candidates[$row->group_name] ??= [];
-            if (! in_array($row->team_name, $candidates[$row->group_name], true)) {
-                $candidates[$row->group_name][] = $row->team_name;
-            }
+            $candidates[$row->group_name][] = $row->team_name;
         }
 
         foreach (self::GROUPS as $group) {
@@ -450,17 +450,10 @@ class TournamentService
     public function confirmQuarterFinals(array $team1, array $team2): void
     {
         DB::transaction(function () use ($team1, $team2) {
-            PlayoffMatchup::query()->delete();
-
             foreach ($team1 as $index => $firstTeam) {
-                $secondTeam = $team2[$index] ?? '';
-                if (! $firstTeam || ! $secondTeam) {
-                    continue;
-                }
-
                 PlayoffMatchup::query()->create([
-                    'team1' => $firstTeam,
-                    'team2' => $secondTeam,
+                    'team1' => (string) $firstTeam,
+                    'team2' => (string) ($team2[$index] ?? ''),
                 ]);
             }
         });
@@ -516,8 +509,8 @@ class TournamentService
         }
 
         $participants = GroupStanding::query()->distinct()->pluck('team_name')->all();
-        $final = SingleEliminationMatch::query()->where('round', 'Final')->latest('id')->first();
-        $thirdPlace = SingleEliminationMatch::query()->where('round', 'Third Place')->latest('id')->first();
+        $final = SingleEliminationMatch::query()->where('round', 'Final')->first();
+        $thirdPlace = SingleEliminationMatch::query()->where('round', 'Third Place')->first();
 
         $winner = $final ? ($final->score_team1 > $final->score_team2 ? $final->team1 : $final->team2) : 'N/A';
         $runnerUp = $final ? ($final->score_team1 > $final->score_team2 ? $final->team2 : $final->team1) : 'N/A';
@@ -575,7 +568,6 @@ class TournamentService
         MatchGame::query()->delete();
         SingleEliminationMatch::query()->delete();
         GroupStanding::query()->delete();
-        PlayoffMatchup::query()->delete();
     }
 
     private function blankStanding(): array
