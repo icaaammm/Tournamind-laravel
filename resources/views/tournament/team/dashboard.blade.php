@@ -7,7 +7,7 @@
             <div class="welcome-text">
                 <h1>
                     <i class="fas fa-shield-alt"></i>
-                    Welcome, <span class="team-name">{{ $team->team_name }}</span>
+                    Selamat datang, <span class="team-name">{{ $team->team_name }}</span>
                 </h1>
                 <div class="subtitle">
                     <i class="fas fa-info-circle"></i>
